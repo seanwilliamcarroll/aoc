@@ -3,9 +3,12 @@
 version = 4
 
 [[package]]
-name = "d01"
+name = "common"
 version = "0.1.0"
 
 [[package]]
-name = "d02"
+name = "d01"
 version = "0.1.0"
+dependencies = [
+ "common",
+]
