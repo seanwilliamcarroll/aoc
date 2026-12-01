@@ -27,5 +27,9 @@ fn main() -> std::io::Result<()> {
 
     println!("Product: {product}");
 
+    let product: u32 = sorted.iter().rev().take(3).map(|(k, _)| k).product();
+
+    println!("Product: {product}");
+
     Ok(())
 }
