@@ -1,8 +1,4 @@
-use common::{
-    // RawLines,
-    get_input_file,
-    read_from_file,
-};
+use common::{get_input_file, read_from_file};
 use std::collections::HashMap;
 
 fn main() -> std::io::Result<()> {
@@ -17,7 +13,6 @@ fn main() -> std::io::Result<()> {
         let number = line.parse::<u32>().expect("");
         let entry = counter.entry(number).or_insert(0);
         *entry += 1;
-        // println!("{number}");
     }
 
     let mut sorted = counter.into_iter().collect::<Vec<_>>();
