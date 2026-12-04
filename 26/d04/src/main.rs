@@ -39,5 +39,14 @@ fn main() -> std::io::Result<()> {
 
     println!("Cost: {cost}");
 
+    let line = raw_lines.concat();
+
+    for possible_length in 1..=line.len() {
+        if can_subsequence_repeat(&line, possible_length) {
+            println!("Cost: {possible_length}");
+            break;
+        }
+    }
+
     Ok(())
 }
