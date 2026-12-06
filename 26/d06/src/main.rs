@@ -111,7 +111,6 @@ fn main() -> std::io::Result<()> {
     let corner = find_corner(&adjacency_list);
     grid[0][0] = Some(corner);
     placed.insert(corner);
-    // println!("placed {corner} at ({}, {})", 0, 0);
 
     // Programmatically place on the diagonal
 
@@ -122,24 +121,15 @@ fn main() -> std::io::Result<()> {
         .copied()
         .collect::<Vec<u32>>();
     grid[1][0] = Some(corner_links[0]);
-    // println!("placed {} at ({}, {})", corner_links[0], 1, 0);
     placed.insert(corner_links[0]);
     grid[0][1] = Some(corner_links[1]);
     placed.insert(corner_links[1]);
-    // println!("placed {} at ({}, {})", corner_links[1], 0, 1);
 
     for index in 2..100usize {
         let mut row = index - 1;
         let mut col = 1usize;
 
         loop {
-            // println!(
-            //     "Corner to check: ({row}, {col}) ({}, {}) and ({}, {})",
-            //     row - 1,
-            //     col,
-            //     row,
-            //     col - 1
-            // );
             let above = grid[row - 1][col];
             let left = grid[row][col - 1];
             if above.is_some() && left.is_some() {
@@ -154,7 +144,6 @@ fn main() -> std::io::Result<()> {
                     if !placed.contains(could_place) {
                         grid[row][col] = Some(*could_place);
                         placed.insert(*could_place);
-                        // println!("placed {} at ({}, {})", could_place, row, col);
                         break;
                     }
                 }
@@ -169,9 +158,7 @@ fn main() -> std::io::Result<()> {
         // Check final corners more
 
         // Final corners can only be the last unplaced
-
         {
-            // println!("Final Corner to check: ({index}, 0) ({}, {})", index - 1, 0,);
             let above = grid[index - 1][0];
             if above.is_some() {
                 let above = above.unwrap();
@@ -180,7 +167,6 @@ fn main() -> std::io::Result<()> {
                     if !placed.contains(could_place) {
                         grid[index][0] = Some(*could_place);
                         placed.insert(*could_place);
-                        // println!("placed {} at ({}, {})", could_place, index, 0);
                         break;
                     }
                 }
@@ -188,7 +174,6 @@ fn main() -> std::io::Result<()> {
         }
 
         {
-            // println!("Final Corner to check: (0, {index}) ({}, {})", 0, index - 1);
             let left = grid[0][index - 1];
             if left.is_some() {
                 let left = left.unwrap();
@@ -197,18 +182,11 @@ fn main() -> std::io::Result<()> {
                     if !placed.contains(could_place) {
                         grid[0][index] = Some(*could_place);
                         placed.insert(*could_place);
-                        // println!("placed {} at ({}, {})", could_place, 0, index);
                         break;
                     }
                 }
             }
         }
-
-        // println!(
-        //     "Index: {index} placed: {} adjacency_list: {}",
-        //     placed.len(),
-        //     adjacency_list.len()
-        // );
 
         if placed.len() == adjacency_list.len() {
             break;
@@ -247,11 +225,6 @@ fn main() -> std::io::Result<()> {
         .into_iter()
         .map(|row_vec| row_vec.into_iter().rev().collect())
         .collect();
-    // for row_index in 0..grid.len() {
-    //     for col_index in 0..grid[0].len() {
-
-    //     }
-    // }
 
     for row_index in 0..grid.len() {
         for col_index in 0..grid[0].len() {
