@@ -81,15 +81,6 @@ impl Button {
     }
 }
 
-// struct AttemptRecord {
-//     number: u32,
-//     buttons_tried: u16,
-// }
-
-// fn try_button(&mut self, index: usize) {
-//     self.buttons_tried |= 1 << index;
-// }
-
 fn main() -> std::io::Result<()> {
     let filepath = get_input_file()?;
     let raw_lines = read_from_file(&filepath)?;
