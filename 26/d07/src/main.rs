@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use common::{get_input_file, read_from_file};
+use z3::{SatResult, Solver, ast::Real};
 
 #[derive(Clone)]
 enum Location {
@@ -99,5 +100,68 @@ fn main() -> std::io::Result<()> {
         }
     }
 
+    part2(&raw_lines);
+
     Ok(())
+}
+
+/// Part 2: X sits in a web of cyclic / redundant definitions that forward
+/// propagation can't untangle, so hand *every* line to z3 as an equation.
+fn part2(raw_lines: &[String]) {
+    let solver = Solver::new();
+    // One pair of z3 unknowns per location name. Real, not Int: some unrelated
+    // midpoints land on .5, which would make an Int system unsat.
+    let mut vars: HashMap<String, (Real, Real)> = HashMap::new();
+    let mut var = |name: &str| {
+        vars.entry(name.to_owned())
+            .or_insert_with(|| {
+                (
+                    Real::new_const(format!("{name}_x")),
+                    Real::new_const(format!("{name}_y")),
+                )
+            })
+            .clone()
+    };
+
+    for line in raw_lines {
+        let (identifier, location) = Location::from_line(line);
+        let (x, y) = var(&identifier);
+        let num = |n: i32| Real::from_rational(n as i64, 1);
+        match location {
+            Location::Absolute(ax, ay) => {
+                solver.assert(x.eq(num(ax)));
+                solver.assert(y.eq(num(ay)));
+            }
+            Location::Offset(dx, dy, original) => {
+                let (ox, oy) = var(&original);
+                solver.assert(x.eq(&ox + num(dx)));
+                solver.assert(y.eq(&oy + num(dy)));
+            }
+            Location::Between(left, right) => {
+                // 2*mid == left + right avoids division entirely.
+                let (lx, ly) = var(&left);
+                let (rx, ry) = var(&right);
+                solver.assert((&x * num(2)).eq(&lx + &rx));
+                solver.assert((&y * num(2)).eq(&ly + &ry));
+            }
+        }
+    }
+
+    match solver.check() {
+        SatResult::Sat => {
+            let model = solver.get_model().expect("sat but no model");
+            let Some((x, y)) = vars.get("X") else {
+                println!("No X in this input");
+                return;
+            };
+            // Values come back as exact rationals (numerator, denominator).
+            let show = |v: &Real| match model.eval(v, true).and_then(|v| v.as_rational()) {
+                Some((n, 1)) => n.to_string(),
+                Some((n, d)) => format!("{n}/{d}"),
+                None => "?".to_owned(),
+            };
+            println!("X at {},{}", show(x), show(y));
+        }
+        other => println!("Solver says: {other:?}"),
+    }
 }
