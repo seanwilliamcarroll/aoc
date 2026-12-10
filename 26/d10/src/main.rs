@@ -1,4 +1,7 @@
-use std::collections::VecDeque;
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap, VecDeque},
+};
 
 use common::{
     Grid,
@@ -65,6 +68,136 @@ fn find_next_paths(grid: &Grid, row_index: usize, col_index: usize, next_paths: 
     }
 }
 
+#[derive(Clone, Copy)]
+enum Direction {
+    North,
+    South,
+    East,
+    West,
+}
+
+fn next_coords_from_dir(grid: &Grid, row_index: usize, col_index: usize, dir: Direction) -> Coord {
+    match dir {
+        Direction::North => {
+            if row_index > 0 && grid[row_index - 1][col_index] != CRYSTAL {
+                return (row_index - 1, col_index);
+            }
+        }
+        Direction::South => {
+            if row_index < grid.len() - 1 && grid[row_index + 1][col_index] != CRYSTAL {
+                return (row_index + 1, col_index);
+            }
+        }
+        Direction::East => {
+            if col_index < grid[0].len() - 1 && grid[row_index][col_index + 1] != CRYSTAL {
+                return (row_index, col_index + 1);
+            }
+        }
+        Direction::West => {
+            if col_index > 0 && grid[row_index][col_index - 1] != CRYSTAL {
+                return (row_index, col_index - 1);
+            }
+        }
+    }
+    (row_index, col_index)
+}
+
+fn find_shortest_broadcast_path(grids: &[Grid]) -> usize {
+    // Find robot starting points and shelter ending points
+    let mut robot_coords = vec![];
+    for grid in grids {
+        robot_coords.push(find_coords(grid, ROBOT));
+    }
+    let mut shelter_coords = vec![];
+    for grid in grids {
+        shelter_coords.push(find_coords(grid, SHELTER));
+    }
+
+    println!("Robots: {robot_coords:?}");
+    println!("Shelters: {shelter_coords:?}");
+
+    let mut shortest_distances = HashMap::new();
+
+    shortest_distances.insert(robot_coords.clone(), 0usize);
+
+    let mut next_to_check = BinaryHeap::new();
+    next_to_check.push(Reverse((usize::MAX, 0usize, robot_coords.clone())));
+
+    let mut next_spot_to_check = vec![];
+
+    while let Some(Reverse((_, distance, coords))) = next_to_check.pop() {
+        if coords == shelter_coords {
+            let mut max_grid_distance_to_goal = 0usize;
+            for grid_index in 0..grids.len() {
+                let dist = shelter_coords[grid_index].0.abs_diff(coords[grid_index].0)
+                    + shelter_coords[grid_index].1.abs_diff(coords[grid_index].1);
+                max_grid_distance_to_goal = max_grid_distance_to_goal.max(dist);
+            }
+            println!("Found path of distance: {distance} ({max_grid_distance_to_goal})");
+            return distance;
+        }
+        // Check 4 possible directions we could go
+        // For each one, calculate distance we've traveled to get there as distance + 1,
+        // and insert if new or less than what we've already found
+        // Add to queue if less or new, distance calculated by heuristic
+
+        for direction in [
+            Direction::North,
+            Direction::South,
+            Direction::East,
+            Direction::West,
+        ] {
+            let mut next_spot = vec![];
+            for grid_index in 0..grids.len() {
+                next_spot.push(next_coords_from_dir(
+                    &grids[grid_index],
+                    coords[grid_index].0,
+                    coords[grid_index].1,
+                    direction,
+                ));
+            }
+            if next_spot == coords {
+                continue;
+            }
+            next_spot_to_check.push(next_spot);
+        }
+
+        for spot in next_spot_to_check {
+            let mut max_grid_distance_to_goal = 0usize;
+            for grid_index in 0..grids.len() {
+                let dist = shelter_coords[grid_index].0.abs_diff(spot[grid_index].0)
+                    + shelter_coords[grid_index].1.abs_diff(spot[grid_index].1);
+                max_grid_distance_to_goal = max_grid_distance_to_goal.max(dist);
+            }
+
+            if let Some(shortest_dist) = shortest_distances.get_mut(&spot) {
+                if distance + 1 < *shortest_dist {
+                    next_to_check.push(Reverse((
+                        distance + 1 + max_grid_distance_to_goal,
+                        distance + 1,
+                        spot,
+                    )));
+                    *shortest_dist = distance + 1;
+                } else {
+                    // The same or farther, skip
+                }
+            } else {
+                // Never been here before
+                shortest_distances.insert(spot.clone(), distance + 1);
+                next_to_check.push(Reverse((
+                    distance + 1 + max_grid_distance_to_goal,
+                    distance + 1,
+                    spot,
+                )));
+            }
+        }
+
+        next_spot_to_check = vec![];
+    }
+
+    0usize
+}
+
 fn find_shortest_path(grid: &Grid) -> usize {
     // Find robot starting point and shelter ending point
 
@@ -125,6 +258,7 @@ fn main() -> std::io::Result<()> {
     println!("Found {} regions", regions.len());
 
     let mut final_score = 1usize;
+    let mut final_score_part2 = 1usize;
 
     for region in regions {
         // Look for parallel grids
@@ -160,9 +294,14 @@ fn main() -> std::io::Result<()> {
 
         println!();
         final_score *= sum;
+
+        // Do broadcast work
+        let part2_distance = find_shortest_broadcast_path(&submazes);
+        final_score_part2 *= part2_distance;
     }
 
     println!("Score: {final_score}");
+    println!("Score: {final_score_part2}");
 
     Ok(())
 }
