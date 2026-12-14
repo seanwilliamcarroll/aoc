@@ -5,69 +5,165 @@ const DAMAGED: Tile = '.';
 const VERTICAL: Tile = '|';
 const HORIZONAL: Tile = '-';
 
-const BELOW_RIGHT: Tile = 'F';
-const BELOW_LEFT: Tile = '7';
-const ABOVE_RIGHT: Tile = 'L';
-const ABOVE_LEFT: Tile = 'J';
+const SOUTH_EAST: Tile = 'F';
+const SOUTH_WEST: Tile = '7';
+const NORTH_EAST: Tile = 'L';
+const NORTH_WEST: Tile = 'J';
 
-fn can_connect_above(grid: &Grid, row_index: usize, col_index: usize) -> bool {
+// Need to check if a tile can be placed at a spot, based on what surrounds it
+
+fn can_place_here(grid: &Grid, tile: Tile, row_index: usize, col_index: usize) -> bool {
+    let try_north = row_index > 0;
+    let try_south = row_index < grid.len() - 1;
+    let try_east = col_index < grid[0].len() - 1;
+    let try_west = col_index > 0;
+
+    let expects_north_connection = try_north
+        && matches!(
+            grid[row_index - 1][col_index],
+            DAMAGED | VERTICAL | SOUTH_WEST | SOUTH_EAST
+        );
+
+    let expects_no_north_connection = !try_north
+        || matches!(
+            grid[row_index - 1][col_index],
+            DAMAGED | OBSTRUCTION | HORIZONAL | NORTH_WEST | NORTH_EAST
+        );
+
+    let expects_south_connection = try_south
+        && matches!(
+            grid[row_index + 1][col_index],
+            DAMAGED | VERTICAL | NORTH_WEST | NORTH_EAST
+        );
+
+    let expects_no_south_connection = !try_south
+        || matches!(
+            grid[row_index + 1][col_index],
+            DAMAGED | OBSTRUCTION | HORIZONAL | SOUTH_WEST | SOUTH_EAST
+        );
+
+    let expects_east_connection = try_east
+        && matches!(
+            grid[row_index][col_index + 1],
+            DAMAGED | HORIZONAL | NORTH_WEST | SOUTH_WEST
+        );
+
+    let expects_no_east_connection = !try_east
+        || matches!(
+            grid[row_index][col_index + 1],
+            DAMAGED | OBSTRUCTION | VERTICAL | NORTH_EAST | SOUTH_EAST
+        );
+
+    let expects_west_connection = try_west
+        && matches!(
+            grid[row_index][col_index - 1],
+            DAMAGED | HORIZONAL | NORTH_EAST | SOUTH_EAST
+        );
+
+    let expects_no_west_connection = !try_west
+        || matches!(
+            grid[row_index][col_index - 1],
+            DAMAGED | OBSTRUCTION | VERTICAL | NORTH_WEST | SOUTH_WEST
+        );
+
+    match tile {
+        VERTICAL => {
+            expects_north_connection
+                && expects_no_east_connection
+                && expects_south_connection
+                && expects_no_west_connection
+        }
+        HORIZONAL => {
+            expects_no_north_connection
+                && expects_east_connection
+                && expects_no_south_connection
+                && expects_west_connection
+        }
+        NORTH_EAST => {
+            expects_north_connection
+                && expects_east_connection
+                && expects_no_south_connection
+                && expects_no_west_connection
+        }
+        NORTH_WEST => {
+            expects_north_connection
+                && expects_no_east_connection
+                && expects_no_south_connection
+                && expects_west_connection
+        }
+        SOUTH_EAST => {
+            expects_no_north_connection
+                && expects_east_connection
+                && expects_south_connection
+                && expects_no_west_connection
+        }
+        SOUTH_WEST => {
+            expects_no_north_connection
+                && expects_no_east_connection
+                && expects_south_connection
+                && expects_west_connection
+        }
+        _ => todo!(),
+    }
+}
+
+fn can_connect_north(grid: &Grid, row_index: usize, col_index: usize) -> bool {
     if row_index == 0 {
         false
     } else {
         let tile = grid[row_index - 1][col_index];
-        matches!(tile, DAMAGED | VERTICAL | BELOW_LEFT | BELOW_RIGHT)
+        matches!(tile, DAMAGED | VERTICAL | SOUTH_WEST | SOUTH_EAST)
     }
 }
 
-fn can_connect_below(grid: &Grid, row_index: usize, col_index: usize) -> bool {
+fn can_connect_south(grid: &Grid, row_index: usize, col_index: usize) -> bool {
     let num_rows = grid.len();
     if row_index >= num_rows - 1 {
         false
     } else {
         let tile = grid[row_index + 1][col_index];
-        matches!(tile, DAMAGED | VERTICAL | ABOVE_LEFT | ABOVE_RIGHT)
+        matches!(tile, DAMAGED | VERTICAL | NORTH_WEST | NORTH_EAST)
     }
 }
 
-fn can_connect_left(grid: &Grid, row_index: usize, col_index: usize) -> bool {
+fn can_connect_west(grid: &Grid, row_index: usize, col_index: usize) -> bool {
     if col_index == 0 {
         false
     } else {
         let tile = grid[row_index][col_index - 1];
-        matches!(tile, DAMAGED | HORIZONAL | ABOVE_RIGHT | BELOW_RIGHT)
+        matches!(tile, DAMAGED | HORIZONAL | NORTH_EAST | SOUTH_EAST)
     }
 }
 
-fn can_connect_right(grid: &Grid, row_index: usize, col_index: usize) -> bool {
+fn can_connect_east(grid: &Grid, row_index: usize, col_index: usize) -> bool {
     let num_cols = grid[0].len();
     if col_index >= num_cols - 1 {
         false
     } else {
         let tile = grid[row_index][col_index + 1];
-        matches!(tile, DAMAGED | HORIZONAL | ABOVE_LEFT | BELOW_LEFT)
+        matches!(tile, DAMAGED | HORIZONAL | NORTH_WEST | SOUTH_WEST)
     }
 }
 
 fn is_trace(tile: Tile) -> bool {
     matches!(
         tile,
-        VERTICAL | HORIZONAL | BELOW_LEFT | BELOW_RIGHT | ABOVE_LEFT | ABOVE_RIGHT
+        VERTICAL | HORIZONAL | SOUTH_WEST | SOUTH_EAST | NORTH_WEST | NORTH_EAST
     )
 }
 
-fn tile_print_time(tile: Tile) -> usize {
-    match tile {
-        VERTICAL => 2,
-        HORIZONAL => 3,
-        BELOW_RIGHT => 5,
-        BELOW_LEFT => 7,
-        ABOVE_RIGHT => 11,
-        ABOVE_LEFT => 13,
-        _ => 0,
-    }
-}
-
 fn score_grid(grid: &Grid) -> usize {
+    fn tile_print_time(tile: Tile) -> usize {
+        match tile {
+            VERTICAL => 2,
+            HORIZONAL => 3,
+            SOUTH_EAST => 5,
+            SOUTH_WEST => 7,
+            NORTH_EAST => 11,
+            NORTH_WEST => 13,
+            _ => 0,
+        }
+    }
     let num_rows = grid.len();
     let num_cols = grid[0].len();
 
@@ -83,6 +179,197 @@ fn score_grid(grid: &Grid) -> usize {
     }
 
     score
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+enum Direction {
+    North,
+    South,
+    East,
+    West,
+}
+
+impl Direction {
+    fn opposite(self) -> Self {
+        match self {
+            Self::North => Self::South,
+            Self::South => Self::North,
+            Self::East => Self::West,
+            Self::West => Self::East,
+        }
+    }
+}
+
+fn get_possible_directions(tile: Tile) -> (Direction, Direction) {
+    match tile {
+        VERTICAL => (Direction::North, Direction::South),
+        HORIZONAL => (Direction::East, Direction::West),
+        NORTH_EAST => (Direction::North, Direction::East),
+        NORTH_WEST => (Direction::North, Direction::West),
+        SOUTH_EAST => (Direction::South, Direction::East),
+        SOUTH_WEST => (Direction::South, Direction::West),
+        _ => todo!(),
+    }
+}
+
+fn grid_complete(grid: &Grid) -> bool {
+    // Need to go through entire grid and make sure once connected line
+    let (mut row_index, mut col_index) = (0usize, 0usize);
+
+    let possible_directions = get_possible_directions(grid[row_index][col_index]);
+
+    let mut next_dir = possible_directions.0;
+    let mut steps = 0usize;
+
+    // println!("Possible dirs: {possible_directions:?}");
+
+    // while row_index != 0 && col_index != 0 && next_dir != possible_directions.1 {
+    loop {
+        match next_dir {
+            Direction::North => {
+                row_index -= 1;
+            }
+            Direction::South => {
+                row_index += 1;
+            }
+            Direction::East => {
+                col_index += 1;
+            }
+            Direction::West => {
+                col_index -= 1;
+            }
+        }
+
+        let new_possible_directions = get_possible_directions(grid[row_index][col_index]);
+
+        next_dir = if new_possible_directions.0 == next_dir.opposite() {
+            new_possible_directions.1
+        } else {
+            new_possible_directions.0
+        };
+
+        steps += 1;
+        if row_index == 0 && col_index == 0 {
+            break;
+        }
+    }
+
+    let number_obstructions = grid
+        .iter()
+        .map(|row_vec| {
+            row_vec
+                .iter()
+                .map(|tile| if *tile == OBSTRUCTION { 1 } else { 0 })
+                .sum::<usize>()
+        })
+        .sum::<usize>();
+
+    // println!("Num obstructions: {number_obstructions}, steps: {steps}");
+
+    steps == (grid.len() * grid[0].len() - number_obstructions)
+}
+
+fn closed_small_loop(grid: &Grid, row_index: usize, col_index: usize) -> bool {
+    // Need to go through entire grid and make sure once connected line
+    let (orig_row_index, orig_col_index) = (row_index, col_index);
+    let (mut row_index, mut col_index) = (row_index, col_index);
+
+    let possible_directions = get_possible_directions(grid[row_index][col_index]);
+
+    let mut next_dir = possible_directions.0;
+
+    let number_obstructions = grid
+        .iter()
+        .map(|row_vec| {
+            row_vec
+                .iter()
+                .map(|tile| if *tile == OBSTRUCTION { 1 } else { 0 })
+                .sum::<usize>()
+        })
+        .sum::<usize>();
+    let mut steps = 0usize;
+
+    // println!("Possible dirs: {possible_directions:?}");
+
+    // while row_index != 0 && col_index != 0 && next_dir != possible_directions.1 {
+    loop {
+        match next_dir {
+            Direction::North => {
+                row_index -= 1;
+            }
+            Direction::South => {
+                row_index += 1;
+            }
+            Direction::East => {
+                col_index += 1;
+            }
+            Direction::West => {
+                col_index -= 1;
+            }
+        }
+
+        if grid[row_index][col_index] == DAMAGED {
+            return false;
+        }
+
+        let new_possible_directions = get_possible_directions(grid[row_index][col_index]);
+
+        next_dir = if new_possible_directions.0 == next_dir.opposite() {
+            new_possible_directions.1
+        } else {
+            new_possible_directions.0
+        };
+
+        steps += 1;
+        if row_index == orig_row_index && col_index == orig_col_index {
+            return steps < (grid.len() * grid[0].len() - number_obstructions);
+        }
+    }
+}
+
+fn try_place_next_tile(grid: &mut Grid, row_index: usize, col_index: usize) {
+    // Recursive function, look for next DAMAGED trace to replace
+    let mut row_index = row_index;
+    let mut col_index = col_index;
+
+    while row_index < grid.len()
+        && col_index < grid[0].len()
+        && grid[row_index][col_index] != DAMAGED
+    {
+        row_index += 1;
+        if row_index == grid.len() {
+            row_index = 0;
+            col_index += 1;
+        }
+    }
+
+    if col_index == grid[0].len() {
+        // No more DAMAGED traces, check completion
+        if grid_complete(grid) {
+            println!("Completed with print time: {}", score_grid(grid));
+        }
+        return;
+    }
+
+    // println!("Damaged tile at: {row_index},{col_index}");
+
+    // Otherwise we've found a DAMAGED tile
+    assert_eq!(grid[row_index][col_index], DAMAGED);
+
+    for new_tile in [
+        VERTICAL, HORIZONAL, NORTH_EAST, NORTH_WEST, SOUTH_EAST, SOUTH_WEST,
+    ] {
+        if can_place_here(grid, new_tile, row_index, col_index) {
+            grid[row_index][col_index] = new_tile;
+            if !closed_small_loop(grid, row_index, col_index) {
+                try_place_next_tile(grid, row_index, col_index);
+            }
+            // println!("Recurse");
+            grid[row_index][col_index] = DAMAGED;
+            // } else {
+            //     println!("Can't place {new_tile} at {row_index},{col_index}");
+        }
+    }
 }
 
 fn main() -> std::io::Result<()> {
@@ -113,44 +400,52 @@ fn main() -> std::io::Result<()> {
                     continue;
                 }
 
-                let above = can_connect_above(&grid, row_index, col_index);
-                let below = can_connect_below(&grid, row_index, col_index);
-                let right = can_connect_right(&grid, row_index, col_index);
-                let left = can_connect_left(&grid, row_index, col_index);
+                // for tile in [
+                //     VERTICAL, HORIZONAL, NORTH_EAST, NORTH_WEST, SOUTH_EAST, SOUTH_WEST,
+                // ] {
+                //     if can_place_here(&grid, tile, row_index, col_index) {
+                //         to_add.push((row_index, col_index, tile));
+                //     }
+                // }
 
-                if above && below && !right && !left {
+                let north = can_connect_north(&grid, row_index, col_index);
+                let south = can_connect_south(&grid, row_index, col_index);
+                let east = can_connect_east(&grid, row_index, col_index);
+                let west = can_connect_west(&grid, row_index, col_index);
+
+                if north && south && !east && !west {
                     to_add.push((row_index, col_index, VERTICAL));
-                } else if !above && !below && right && left {
+                } else if !north && !south && east && west {
                     to_add.push((row_index, col_index, HORIZONAL));
-                } else if above && !below && right && !left {
-                    to_add.push((row_index, col_index, ABOVE_RIGHT));
-                } else if above && !below && !right && left {
-                    to_add.push((row_index, col_index, ABOVE_LEFT));
-                } else if !above && below && !right && left {
-                    to_add.push((row_index, col_index, BELOW_LEFT));
-                } else if !above && below && right && !left {
-                    to_add.push((row_index, col_index, BELOW_RIGHT));
+                } else if north && !south && east && !west {
+                    to_add.push((row_index, col_index, NORTH_EAST));
+                } else if north && !south && !east && west {
+                    to_add.push((row_index, col_index, NORTH_WEST));
+                } else if !north && south && !east && west {
+                    to_add.push((row_index, col_index, SOUTH_WEST));
+                } else if !north && south && east && !west {
+                    to_add.push((row_index, col_index, SOUTH_EAST));
                 }
 
                 // Check if traces as well
 
-                let above = above && is_trace(grid[row_index - 1][col_index]);
-                let below = below && is_trace(grid[row_index + 1][col_index]);
-                let right = right && is_trace(grid[row_index][col_index + 1]);
-                let left = left && is_trace(grid[row_index][col_index - 1]);
+                let north = north && is_trace(grid[row_index - 1][col_index]);
+                let south = south && is_trace(grid[row_index + 1][col_index]);
+                let east = east && is_trace(grid[row_index][col_index + 1]);
+                let west = west && is_trace(grid[row_index][col_index - 1]);
 
-                if above && below && !right && !left {
+                if north && south && !east && !west {
                     to_add.push((row_index, col_index, VERTICAL));
-                } else if !above && !below && right && left {
+                } else if !north && !south && east && west {
                     to_add.push((row_index, col_index, HORIZONAL));
-                } else if above && !below && right && !left {
-                    to_add.push((row_index, col_index, ABOVE_RIGHT));
-                } else if above && !below && !right && left {
-                    to_add.push((row_index, col_index, ABOVE_LEFT));
-                } else if !above && below && !right && left {
-                    to_add.push((row_index, col_index, BELOW_LEFT));
-                } else if !above && below && right && !left {
-                    to_add.push((row_index, col_index, BELOW_RIGHT));
+                } else if north && !south && east && !west {
+                    to_add.push((row_index, col_index, NORTH_EAST));
+                } else if north && !south && !east && west {
+                    to_add.push((row_index, col_index, NORTH_WEST));
+                } else if !north && south && !east && west {
+                    to_add.push((row_index, col_index, SOUTH_WEST));
+                } else if !north && south && east && !west {
+                    to_add.push((row_index, col_index, SOUTH_EAST));
                 }
             }
         }
@@ -167,8 +462,6 @@ fn main() -> std::io::Result<()> {
         to_add.clear();
     }
 
-    // println!("--------------------------------------------------------------------------------");
-
     // for row_index in 0..num_rows {
     //     for col_index in 0..num_cols {
     //         print!("{}", grid[row_index][col_index]);
@@ -177,6 +470,8 @@ fn main() -> std::io::Result<()> {
     // }
 
     println!("Print time: {}", score_grid(&grid));
+
+    try_place_next_tile(&mut grid, 0, 0);
 
     Ok(())
 }
